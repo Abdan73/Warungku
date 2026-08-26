@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PDF Signature Studio Pro V2</title>
+
+  <!-- PDF.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- PDF-Lib -->
+  <script src="https://unpkg.com/pdf-lib/dist/pdf-lib.min.js"></script>
+  <!-- Interact.js -->
+  <script src="https://cdn.jsdelivr.net/npm/interactjs/dist/interact.min.js"></script>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    :root {
+      --primary: #1a73e8;
+      --primary-dark: #1557b0;
+      --success: #1a7f37;
+      --danger: #d1242f;
+      --warning: #f9ab00;
+      --toolbar-bg: #202124;
+      --workspace-bg: #e8eaed;
+      --border: #dadce0;
+    }
+
+    * { box-sizing: border-box; }
+    
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+      background: var(--workspace-bg);
+      color: #202124;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    button, select, input { font-family: inherit; }
+    button { border: none; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb { background: #c1c7cd; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #a8b0b8; }
+
+    /* ================= TOOLBAR ================= */
+    .toolbar {
+      height: 56px;
+      background: var(--toolbar-bg);
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      border-bottom: 1px solid #3c4043;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+      z-index: 5000;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .brand h1 { font-size: 14px; margin: 0; font-weight: 500; letter-spacing: 0.3px; display: flex; align-items: center; gap: 6px; }
+    .toolbar-actions { display: flex; align-items: center; gap: 8px; }
+
+    .zoom-controls {
+      display: flex; align-items: center; background: rgba(255,255,255,0.08);
+      border-radius: 8px; padding: 3px;
+    }
+    .zoom-controls button {
+      background: transparent; color: white; width: 28px; height: 28px;
+      border-radius: 6px; cursor: pointer; font-weight: 500; font-size: 15px;
+      transition: background 0.15s;
+    }
+    .zoom-controls button:hover { background: rgba(255,255,255,0.15); }
+    .zoom-value { font-size: 12px; margin: 0 8px; min-width: 38px; text-align: center; }
+
+    /* ================= BUTTONS ================= */
+    .btn {
+      height: 34px; padding: 0 12px; border-radius: 6px; display: inline-flex;
+      align-items: center; justify-content: center; gap: 6px; cursor: pointer;
+      font-size: 12px; font-weight: 500; transition: all 0.15s; white-space: nowrap;
+    }
+    .btn:hover { filter: brightness(1.05); transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-success { background: var(--success); color: white; }
+    .btn-success:hover { background: #156d2f; }
+    .btn-warning { background: var(--warning); color: #202124; }
+    .btn-warning:hover { background: #e8a200; }
+    .btn-outline { background: transparent; border: 1px solid #5f6368; color: white; }
+    .btn-outline:hover { background: rgba(255,255,255,0.08); }
+    .btn-light { background: #f1f3f4; color: #202124; }
+    .btn-light:hover { background: #e2e6ea; }
+    .btn-share { background: #0088cc; color: white; }
+    .btn-share:hover { background: #006699; }
+
+    input[type="file"] { display: none; }
+
+    /* ================= APP LAYOUT ================= */
+    .app { display: flex; flex: 1; height: calc(100vh - 56px); position: relative; overflow: hidden; }
+
+    /* ================= SIDEBAR ================= */
+    .sidebar {
+      width: 280px;
+      background: #ffffff;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 100;
+      box-shadow: 2px 0 8px rgba(0,0,0,0.04);
+      transition: transform 0.3s ease;
+    }
+
+    .sidebar-header {
+      padding: 14px 16px 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 600;
+      color: #5f6368;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .sidebar-header .badge {
+      background: #e8eaed;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 500;
+      color: #3c4043;
+    }
+
+    .page-nav-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 0;
+    }
+
+    .page-nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 14px;
+      margin: 1px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.12s;
+      font-size: 12px;
+      color: #202124;
+      position: relative;
+    }
+    .page-nav-item:hover { background: #f1f3f4; }
+    .page-nav-item.active {
+      background: #e8f0fe;
+      color: var(--primary);
+      font-weight: 500;
+    }
+    .page-nav-item.active::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 4px; bottom: 4px; width: 3px;
+      background: var(--primary);
+      border-radius: 0 2px 2px 0;
+    }
+    .page-nav-item .page-thumb {
+      width: 28px; height: 38px;
+      border-radius: 4px; background: #f1f3f4;
+      border: 1px solid #dadce0; flex-shrink: 0;
+      overflow: hidden; display: flex; align-items: center;
+      justify-content: center; font-size: 7px; color: #9aa0a6;
+    }
+    .page-nav-item .page-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .page-nav-item .page-label { flex: 1; display: flex; flex-direction: column; }
+    .page-nav-item .page-label .sub { font-size: 10px; color: #5f6368; font-weight: 400; }
+    .page-nav-item .page-status { font-size: 11px; color: #5f6368; }
+    .page-nav-item .page-status.has-signature { color: var(--primary); font-weight: 500; }
+
+    .signature-panel {
+      border-top: 1px solid var(--border);
+      padding: 14px 16px;
+      background: #fafbfc;
+    }
+    .signature-panel .panel-label {
+      font-size: 11px; font-weight: 600; color: #5f6368;
+      margin-bottom: 8px; display: flex; align-items: center; gap: 6px;
+    }
+    .signature-preview {
+      width: 100%; height: 70px;
+      border: 2px dashed #dadce0; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      background: #ffffff; color: #80868b; font-size: 11px;
+      margin-top: 6px; overflow: hidden;
+    }
+    .signature-preview img { max-width: 90%; max-height: 90%; object-fit: contain; }
+
+    /* ================= WORKSPACE ================= */
+    .workspace {
+      flex: 1;
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      scroll-behavior: smooth;
+      background: #e8eaed;
+    }
+
+    .mobile-toggle-sidebar {
+      display: none;
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      background: var(--primary);
+      color: white;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      z-index: 4000;
+      font-size: 20px;
+      cursor: pointer;
+    }
+
+    /* ================= PDF PAGE & SIGNATURE ================= */
+    .page-wrapper {
+      position: relative;
+      margin-bottom: 20px;
+      background: white;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.15), 0 1px 2px rgba(0,0,0,0.06);
+      border-radius: 2px;
+      user-select: none;
+    }
+    .page-canvas { display: block; border-radius: 2px; }
+
+    .signature-object {
+      position: absolute; cursor: move; touch-action: none; user-select: none;
+      border: 2px solid transparent; min-width: 30px; min-height: 15px;
+      border-radius: 4px; transition: border-color 0.15s;
+    }
+    .signature-object:hover { border-color: rgba(26, 115, 232, 0.4); }
+    .signature-object.selected {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.25);
+      background: rgba(26, 115, 232, 0.04);
+    }
+    .signature-object img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; display: block; }
+    
+    .delete-signature {
+      position: absolute; width: 22px; height: 22px; top: -11px; right: -11px;
+      border-radius: 50%; background: var(--danger); color: white; display: none;
+      align-items: center; justify-content: center; cursor: pointer; font-size: 14px;
+      line-height: 1; z-index: 50; box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+    }
+    .signature-object.selected .delete-signature { display: flex; }
+
+    /* ================= MODAL ================= */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none;
+      align-items: center; justify-content: center; z-index: 9999;
+      backdrop-filter: blur(4px); padding: 10px;
+    }
+    .modal-overlay.show { display: flex; }
+    .modal {
+      width: 100%; max-width: 980px; background: white; border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3); overflow: hidden; display: flex; flex-direction: column;
+      max-height: 90vh;
+    }
+    .modal-header {
+      padding: 14px 20px; border-bottom: 1px solid var(--border); display: flex;
+      justify-content: space-between; align-items: center; background: #fafbfc;
+    }
+    .modal-header h2 { margin: 0; font-size: 16px; font-weight: 600; }
+    .close-modal { background: transparent; font-size: 26px; cursor: pointer; color: #5f6368; padding: 0 4px; line-height: 1; }
+    
+    .modal-body { padding: 16px; display: flex; gap: 16px; flex: 1; overflow: hidden; }
+    .settings-panel { flex: 1; overflow-y: auto; padding-right: 4px; }
+    .section-title { font-size: 11px; font-weight: 700; color: var(--primary); margin: 16px 0 10px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #e8eaed; padding-bottom: 4px; }
+    .section-title:first-child { margin-top: 0; }
+    
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field label { display: block; margin-bottom: 3px; font-size: 11px; font-weight: 500; color: #3c4043; }
+    .field select, .field input[type="text"], .field input[type="number"] { 
+      width: 100%; height: 32px; border: 1px solid #dadce0; border-radius: 6px; padding: 0 10px; font-size: 12px;
+      background: white; transition: border-color 0.15s;
+    }
+    .field select:focus, .field input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(26,115,232,0.12); }
+    .checkbox-group { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .checkbox-label { display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; color: #3c4043; }
+
+    /* Preview Panel */
+    .preview-panel {
+      width: 300px; background: #f8f9fa; border-radius: 12px; border: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow: hidden; flex-shrink: 0;
+    }
+    .preview-header {
+      padding: 10px 14px; background: #f1f3f4; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #3c4043;
+    }
+    .preview-content { flex: 1; padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 12px; overflow-y: auto; }
+    .sheet-visual { width: 100%; border: 1px solid #dadce0; background: white; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+    .sheet-visual-inner { display: flex; width: 100%; height: 90px; border-radius: 8px; overflow: hidden; }
+    .sheet-half { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: #202124; background: #ffffff; }
+    .sheet-half:first-child { border-right: 2px dashed #e8eaed; }
+    .sheet-half .page-tag { background: #e8f0fe; color: var(--primary); padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 500; }
+    .sheet-half .page-tag.blank { background: #f1f3f4; color: #9aa0a6; }
+    .sheet-title { font-size: 10px; text-align: center; margin-bottom: 4px; font-weight: 600; color: #5f6368; }
+    
+    .summary-box { padding: 10px 14px; background: white; border-top: 1px solid var(--border); font-size: 11px; color: #3c4043; line-height: 1.5; font-family: monospace; }
+    .modal-footer { padding: 14px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; background: #fafbfc; }
+
+    /* ================= LOADING ================= */
+    .loading {
+      position: fixed; inset: 0; background: rgba(255,255,255,0.85); display: none;
+      align-items: center; justify-content: center; flex-direction: column; z-index: 20000; backdrop-filter: blur(6px);
+    }
+    .loading.show { display: flex; }
+    .loader { width: 40px; height: 40px; border: 4px solid #e8eaed; border-top-color: var(--primary); border-radius: 50%; animation: spin 0.7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-text { margin-top: 12px; font-size: 13px; font-weight: 500; color: #202124; }
+
+    /* ================= EMPTY STATE ================= */
+    .empty-state {
+      max-width: 420px; margin-top: 10vh; padding: 36px 24px; background: white;
+      border-radius: 16px; text-align: center; box-shadow: 0 4px 16px rgba(0,0,0,0.08); border: 1px solid #e8eaed;
+    }
+    .empty-state .icon { font-size: 42px; margin-bottom: 12px; }
+    .empty-state h2 { margin: 6px 0; font-size: 18px; font-weight: 500; }
+    .empty-state p { color: #5f6368; font-size: 13px; line-height: 1.5; margin: 0; }
+
+    /* ================= RESPONSIVE MEDIA QUERIES ================= */
+    @media (max-width: 768px) {
+      .toolbar { padding: 0 10px; }
+      .brand h1 span { display: none; }
+      .zoom-controls { display: none; }
+      
+      .app { flex-direction: column; }
+      .sidebar {
+        position: absolute;
+        top: 0; left: 0; bottom: 0;
+        width: 260px;
+        transform: translateX(-100%);
+        transition: transform 0.3s ease;
+        z-index: 3000;
+      }
+      .sidebar.mobile-show {
+        transform: translateX(0);
+      }
+      .mobile-toggle-sidebar {
+        display: flex;
+      }
+      .workspace { padding: 10px; }
+      .modal-body { flex-direction: column; }
+      .preview-panel { width: 100%; max-height: 250px; }
+    }
+  </style>
+</head>
+
+<body>
+
+<div id="loading" class="loading">
+  <div class="loader"></div>
+  <div id="loadingText" class="loading-text">Memproses PDF...</div>
+</div>
+
+<header class="toolbar">
+  <div class="brand">
+    <h1>📄 PDF Signature Studio <span style="font-size:9px; background:#f9ab00; color:#202124; padding:2px 6px; border-radius:4px; margin-left:4px; font-weight:600;">PRO</span></h1>
+  </div>
+  <div class="zoom-controls">
+    <button id="zoomOut" title="Zoom Out">−</button>
+    <span class="zoom-value" id="zoomValue">100%</span>
+    <button id="zoomIn" title="Zoom In">+</button>
+  </div>
+  <div class="toolbar-actions">
+    <label class="btn btn-outline">
+      📂 Buka
+      <input type="file" id="pdfInput" accept="application/pdf">
+    </label>
+    <button class="btn btn-warning" id="openBookletBtn">🖨 Booklet</button>
+    <button class="btn btn-share" id="sharePdfBtn" title="Bagikan ke Medsos">📤 Share</button>
+    <button class="btn btn-success" id="savePdfBtn">💾 Save</button>
+  </div>
+</header>
+
+<div class="app">
+  <div class="mobile-toggle-sidebar" id="toggleSidebarBtn">📑</div>
+
+  <!-- SIDEBAR KIRI -->
+  <aside class="sidebar" id="sidebarPanel">
+    <div class="sidebar-header">
+      <span>📑 Halaman &amp; Tanda Tangan</span>
+      <span class="badge" id="pageCountBadge">0</span>
+    </div>
+    <div class="page-nav-container" id="pageNavigator">
+      <div style="padding: 20px; text-align: center; color: #9aa0a6; font-size: 12px;">
+        Buka dokumen PDF terlebih dahulu
+      </div>
+    </div>
+
+    <!-- Signature Panel -->
+    <div class="signature-panel">
+      <div class="panel-label">
+        ✍ Tanda Tangan
+        <span style="font-size:10px; font-weight:400; color:#9aa0a6; margin-left:auto;">PNG / JPG</span>
+      </div>
+      <label class="btn btn-primary" style="width:100%; justify-content:center;">
+        📎 Pilih Foto TTD
+        <input type="file" id="signatureInput" accept="image/png,image/jpeg">
+      </label>
+      <div id="signaturePreview" class="signature-preview">Belum ada tanda tangan</div>
+    </div>
+  </aside>
+
+  <!-- WORKSPACE TENGAH -->
+  <main id="pdfContainer" class="workspace">
+    <div class="empty-state">
+      <div class="icon">📄</div>
+      <h2>Ruang Kerja Kosong</h2>
+      <p>Buka file dokumen PDF Anda melalui tombol <strong>"Buka"</strong> di pojok kanan atas untuk memulai penandatanganan.</p>
+    </div>
+  </main>
+</div>
+
+<!-- MODAL BOOKLET PRO -->
+<div id="bookletModal" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>🖨️ Print &amp; Booklet Settings</h2>
+      <button id="closeBookletBtn" class="close-modal">&times;</button>
+    </div>
+    
+    <div class="modal-body">
+      <div class="settings-panel">
+        <div class="section-title">📋 Halaman</div>
+        <div class="form-grid">
+          <div class="field">
+            <label>Page Range</label>
+            <select id="b_pageRange">
+              <option value="ALL">All Pages</option>
+              <option value="ODD">Odd Pages</option>
+              <option value="EVEN">Even Pages</option>
+              <option value="CUSTOM">Custom Range...</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Custom Range</label>
+            <input type="text" id="b_customRange" placeholder="e.g. 1-5, 8" disabled>
+          </div>
+          <div class="field">
+            <label>Booklet Subset</label>
+            <select id="b_subset">
+              <option value="BOTH">Both Sides (Duplex)</option>
+              <option value="FRONT">Front Side Only</option>
+              <option value="BACK">Back Side Only</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Reverse Pages</label>
+            <select id="b_reverse">
+              <option value="NO">Normal (1, 2, 3...)</option>
+              <option value="YES">Reverse (..., 3, 2, 1)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="section-title">📐 Kertas &amp; Layout</div>
+        <div class="form-grid">
+          <div class="field">
+            <label>Paper Size</label>
+            <select id="b_paperSize">
+              <option value="A4">A4</option>
+              <option value="A3">A3</option>
+              <option value="A5">A5</option>
+              <option value="LETTER">Letter</option>
+              <option value="LEGAL">Legal</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Orientation</label>
+            <select id="b_orientation">
+              <option value="AUTO">Auto (Recommended)</option>
+              <option value="PORTRAIT">Portrait</option>
+              <option value="LANDSCAPE">Landscape</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Binding</label>
+            <select id="b_binding">
+              <option value="LEFT">Left Binding (Standard)</option>
+              <option value="RIGHT">Right Binding (RTL)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Scale Mode</label>
+            <select id="b_scale">
+              <option value="FIT">Fit to Printable Area</option>
+              <option value="ACTUAL">Actual Size</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="section-title">📏 Margins &amp; Options</div>
+        <div class="form-grid">
+          <div class="field">
+            <label>Margin Luar (mm)</label>
+            <input type="number" id="b_margin" value="10" min="0" max="50">
+          </div>
+          <div class="field">
+            <label>Gutter (mm)</label>
+            <input type="number" id="b_gutter" value="5" min="0" max="50">
+          </div>
+        </div>
+        <div class="checkbox-group">
+          <label class="checkbox-label"><input type="checkbox" id="b_autoRotate" checked> Auto Rotate</label>
+          <label class="checkbox-label"><input type="checkbox" id="b_autoCenter" checked> Auto Center</label>
+          <label class="checkbox-label"><input type="checkbox" id="b_foldMark"> Fold Marks</label>
+        </div>
+
+        <div class="section-title">⚙️ Print Config</div>
+        <div class="form-grid">
+          <div class="field">
+            <label>Copies</label>
+            <input type="number" id="b_copies" value="1" min="1" max="99">
+          </div>
+          <div class="field">
+            <label>Quality</label>
+            <select id="b_quality">
+              <option value="ORIGINAL">Best Quality</option>
+              <option value="OPTIMIZED">Optimized</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="preview-panel">
+        <div class="preview-header">
+          <span>📄 Sheet Preview</span>
+          <div>
+            <button class="btn btn-sm btn-light" id="prevSheetBtn">‹</button>
+            <span id="sheetIndicator" style="margin:0 6px; font-size:11px; min-width:30px; display:inline-block; text-align:center;">1 / 1</span>
+            <button class="btn btn-sm btn-light" id="nextSheetBtn">›</button>
+          </div>
+        </div>
+        <div class="preview-content">
+          <div style="width:100%;">
+            <div class="sheet-title">⬆ FRONT SIDE</div>
+            <div class="sheet-visual">
+              <div class="sheet-visual-inner">
+                <div class="sheet-half" id="visFrontLeft"><span class="page-tag">1</span></div>
+                <div class="sheet-half" id="visFrontRight"><span class="page-tag">2</span></div>
+              </div>
+            </div>
+          </div>
+          <div style="width:100%;">
+            <div class="sheet-title">⬇ BACK SIDE</div>
+            <div class="sheet-visual">
+              <div class="sheet-visual-inner">
+                <div class="sheet-half" id="visBackLeft"><span class="page-tag">3</span></div>
+                <div class="sheet-half" id="visBackRight"><span class="page-tag">4</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="summary-box" id="printSummary">
+          <strong>PRINT SUMMARY</strong><br>Menunggu kalkulasi...
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button id="closeBookletBtn2" class="btn btn-light">Batal</button>
+      <button id="generateBookletBtn" class="btn btn-warning">🖨 Generate &amp; Print</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =====================================================
+   KONFIGURASI PDF.JS & PDF-LIB
+===================================================== */
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+const { PDFDocument, rgb, degrees } = PDFLib;
+
+/* =====================================================
+   GLOBAL STATE
+===================================================== */
+let originalPdfBytes = null;
+let originalFileName = "Dokumen";
+let currentPdf = null;
+let signatureDataUrl = null;
+let pageScale = 1.0;
+let signaturesState = []; 
+let signatureCounter = 0;
+let isDraggingOrResizing = false;
+
+// Booklet State
+let bookletSheets = [];
+let currentSheetIndex = 0;
+let activePages = [];
+let thumbnailCache = {};
+
+/* =====================================================
+   INISIALISASI & UPLOAD
+===================================================== */
+const pdfInput = document.getElementById("pdfInput");
+const signatureInput = document.getElementById("signatureInput");
+const pdfContainer = document.getElementById("pdfContainer");
+const pageNavigator = document.getElementById("pageNavigator");
+const zoomValueText = document.getElementById("zoomValue");
+const loading = document.getElementById("loading");
+const loadingText = document.getElementById("loadingText");
+const sidebarPanel = document.getElementById("sidebarPanel");
+const toggleSidebarBtn = document.getElementById("toggleSidebarBtn");
+
+toggleSidebarBtn.onclick = () => {
+  sidebarPanel.classList.toggle("mobile-show");
+};
+
+pdfInput.addEventListener("change", async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  originalFileName = file.name.replace(/\.pdf$/i, "");
+  showLoading(true, "Membuka PDF...");
+  try {
+    originalPdfBytes = await file.arrayBuffer();
+    currentPdf = await pdfjsLib.getDocument({ data: new Uint8Array(originalPdfBytes.slice(0)) }).promise;
+    signaturesState = [];
+    
+    const firstPage = await currentPdf.getPage(1);
+    const defaultViewport = firstPage.getViewport({ scale: 1.0 });
+    const screenWidth = Math.max(300, window.innerWidth - (window.innerWidth <= 768 ? 40 : 340));
+    if (screenWidth < defaultViewport.width) {
+      pageScale = parseFloat((screenWidth / defaultViewport.width).toFixed(2));
+    } else {
+      pageScale = 1.0; 
+    }
+    
+    thumbnailCache = {};
+    updateZoomText();
+    await renderAllPages();
+    buildSidebarNavigator();
+    document.getElementById("pageCountBadge").textContent = currentPdf.numPages;
+  } catch(error) {
+    console.error(error);
+    alert("Gagal membuka PDF.");
+  } finally {
+    showLoading(false);
+  }
+});
+
+/* =====================================================
+   RENDER & NAVIGATOR
+===================================================== */
+async function renderAllPages() {
+  if (!currentPdf) return;
+  pdfContainer.innerHTML = "";
+  for (let i = 1; i <= currentPdf.numPages; i++) {
+    await renderPage(i);
+  }
+  observePages();
+}
+
+async function renderPage(pageNumber) {
+  const page = await currentPdf.getPage(pageNumber);
+  const dpr = window.devicePixelRatio || 1;
+  const viewport = page.getViewport({ scale: pageScale });
+
+  const wrapper = document.createElement("div");
+  wrapper.className = "page-wrapper";
+  wrapper.dataset.pageNumber = pageNumber;
+  wrapper.style.width = viewport.width + "px";
+  wrapper.style.height = viewport.height + "px";
+
+  const canvas = document.createElement("canvas");
+  canvas.className = "page-canvas";
+  canvas.width = Math.floor(viewport.width * dpr);
+  canvas.height = Math.floor(viewport.height * dpr);
+  canvas.style.width = viewport.width + "px";
+  canvas.style.height = viewport.height + "px";
+
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  wrapper.appendChild(canvas);
+  pdfContainer.appendChild(wrapper);
+
+  await page.render({ canvasContext: ctx, viewport }).promise;
+
+  if (!thumbnailCache[pageNumber]) {
+    const thumbCanvas = document.createElement("canvas");
+    const thumbViewport = page.getViewport({ scale: 0.2 });
+    thumbCanvas.width = Math.floor(thumbViewport.width);
+    thumbCanvas.height = Math.floor(thumbViewport.height);
+    await page.render({ canvasContext: thumbCanvas.getContext("2d"), viewport: thumbViewport }).promise;
+    thumbnailCache[pageNumber] = thumbCanvas.toDataURL('image/png');
+  }
+
+  const pageSignatures = signaturesState.filter(s => s.pageNum === pageNumber);
+  pageSignatures.forEach(sigState => createSignatureDOM(sigState, wrapper));
+
+  wrapper.addEventListener("click", event => {
+    if (isDraggingOrResizing) return;
+    if (!signatureDataUrl) {
+      alert("Pilih foto tanda tangan di panel kiri terlebih dahulu!");
+      return;
+    }
+    if (event.target.closest(".signature-object")) return;
+    addNewSignature(wrapper, event, pageNumber);
+    if (window.innerWidth <= 768) sidebarPanel.classList.remove("mobile-show");
+  });
+}
+
+function buildSidebarNavigator() {
+  if (!currentPdf) return;
+  pageNavigator.innerHTML = "";
+  for (let i = 1; i <= currentPdf.numPages; i++) {
+    let item = document.createElement("div");
+    item.className = "page-nav-item";
+    item.id = "nav-item-" + i;
+    
+    const thumbUrl = thumbnailCache[i] || '';
+    item.innerHTML = `
+      <div class="page-thumb">
+        ${thumbUrl ? `<img src="${thumbUrl}" alt="Page ${i}">` : i}
+      </div>
+      <div class="page-label">
+        <span>Halaman ${i}</span>
+        <span class="sub">${i === 1 ? 'Awal' : ''}</span>
+      </div>
+      <span class="page-status" id="nav-status-${i}"></span>
+    `;
+    item.onclick = () => {
+      const target = document.querySelector(`.page-wrapper[data-page-number="${i}"]`);
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (window.innerWidth <= 768) sidebarPanel.classList.remove("mobile-show");
+    };
+    pageNavigator.appendChild(item);
+  }
+  updateNavStatus();
+}
+
+function updateNavStatus() {
+  for (let i = 1; i <= (currentPdf?.numPages || 0); i++) {
+    const status = document.getElementById(`nav-status-${i}`);
+    if (status) {
+      const hasSig = signaturesState.some(s => s.pageNum === i);
+      status.textContent = hasSig ? '✍' : '';
+      status.className = 'page-status' + (hasSig ? ' has-signature' : '');
+    }
+  }
+}
+
+function observePages() {
+  const options = { root: pdfContainer, threshold: 0.3 };
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        let pNum = entry.target.dataset.pageNumber;
+        document.querySelectorAll(".page-nav-item").forEach(el => el.classList.remove("active"));
+        const activeNav = document.getElementById("nav-item-" + pNum);
+        if (activeNav) {
+          activeNav.classList.add("active");
+        }
+      }
+    });
+  }, options);
+  document.querySelectorAll(".page-wrapper").forEach(w => observer.observe(w));
+}
+
+/* =====================================================
+   SIGNATURE LOGIC
+===================================================== */
+signatureInput.addEventListener("change", e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    signatureDataUrl = ev.target.result;
+    document.getElementById("signaturePreview").innerHTML = `<img src="${signatureDataUrl}">`;
+  };
+  reader.readAsDataURL(file);
+});
+
+function addNewSignature(wrapper, event, pageNumber) {
+  const rect = wrapper.getBoundingClientRect();
+  const rawW = Math.min(140, wrapper.offsetWidth * 0.4);
+  const rawH = Math.min(75, wrapper.offsetHeight * 0.25);
+  let x = event.clientX - rect.left - (rawW / 2);
+  let y = event.clientY - rect.top - (rawH / 2);
+
+  x = Math.max(0, Math.min(x, wrapper.offsetWidth - rawW));
+  y = Math.max(0, Math.min(y, wrapper.offsetHeight - rawH));
+
+  const sigState = {
+    id: "sig_" + (++signatureCounter),
+    pageNum: pageNumber,
+    relX: x / wrapper.offsetWidth,
+    relY: y / wrapper.offsetHeight,
+    relW: rawW / wrapper.offsetWidth,
+    relH: rawH / wrapper.offsetHeight,
+    dataUrl: signatureDataUrl
+  };
+  signaturesState.push(sigState);
+  createSignatureDOM(sigState, wrapper);
+  updateNavStatus();
+}
+
+function createSignatureDOM(sigState, wrapper) {
+  const width = sigState.relW * wrapper.offsetWidth;
+  const height = sigState.relH * wrapper.offsetHeight;
+  const x = sigState.relX * wrapper.offsetWidth;
+  const y = sigState.relY * wrapper.offsetHeight;
+
+  const div = document.createElement("div");
+  div.className = "signature-object";
+  div.id = sigState.id;
+  div.style.width = width + "px";
+  div.style.height = height + "px";
+  div.style.left = x + "px";
+  div.style.top = y + "px";
+  div.dataset.x = x;
+  div.dataset.y = y;
+
+  const img = document.createElement("img");
+  img.src = sigState.dataUrl;
+  div.appendChild(img);
+
+  const del = document.createElement("div");
+  del.className = "delete-signature";
+  del.innerHTML = "×";
+  del.onclick = (e) => {
+    e.stopPropagation();
+    div.remove();
+    signaturesState = signaturesState.filter(s => s.id !== sigState.id);
+    updateNavStatus();
+  };
+  div.appendChild(del);
+  wrapper.appendChild(div);
+
+  setupInteract(div, wrapper, sigState.id);
+  selectSignature(div);
+}
+
+function selectSignature(target) {
+  document.querySelectorAll(".signature-object").forEach(i => i.classList.remove("selected"));
+  if (target) target.classList.add("selected");
+}
+
+document.addEventListener("pointerdown", e => {
+  if (!e.target.closest(".signature-object") && !e.target.closest(".delete-signature")) {
+    selectSignature(null);
+  }
+});
+
+function setupInteract(target, wrapper, sigId) {
+  target.addEventListener("click", e => {
+    e.stopPropagation();
+    selectSignature(target);
+  });
+
+  interact(target).draggable({
+    listeners: {
+      start() {
+        isDraggingOrResizing = true;
+      },
+      move(e) {
+        let x = (parseFloat(target.dataset.x) || 0) + e.dx;
+        let y = (parseFloat(target.dataset.y) || 0) + e.dy;
+        x = Math.max(0, Math.min(x, wrapper.offsetWidth - target.offsetWidth));
+        y = Math.max(0, Math.min(y, wrapper.offsetHeight - target.offsetHeight));
+        target.style.left = x + "px";
+        target.style.top = y + "px";
+        target.dataset.x = x;
+        target.dataset.y = y;
+        let s = signaturesState.find(st => st.id === sigId);
+        if (s) {
+          s.relX = x / wrapper.offsetWidth;
+          s.relY = y / wrapper.offsetHeight;
+        }
+      },
+      end() {
+        setTimeout(() => { isDraggingOrResizing = false; }, 100);
+      }
+    }
+  }).resizable({
+    edges: { left: true, right: true, bottom: true, top: true },
+    listeners: {
+      start() {
+        isDraggingOrResizing = true;
+      },
+      move(e) {
+        let x = (parseFloat(target.dataset.x) || 0) + e.deltaRect.left;
+        let y = (parseFloat(target.dataset.y) || 0) + e.deltaRect.top;
+        x = Math.max(0, Math.min(x, wrapper.offsetWidth - e.rect.width));
+        y = Math.max(0, Math.min(y, wrapper.offsetHeight - e.rect.height));
+        target.style.width = e.rect.width + "px";
+        target.style.height = e.rect.height + "px";
+        target.style.left = x + "px";
+        target.style.top = y + "px";
+        target.dataset.x = x;
+        target.dataset.y = y;
+        let s = signaturesState.find(st => st.id === sigId);
+        if (s) {
+          s.relX = x / wrapper.offsetWidth;
+          s.relY = y / wrapper.offsetHeight;
+          s.relW = e.rect.width / wrapper.offsetWidth;
+          s.relH = e.rect.height / wrapper.offsetHeight;
+        }
+      },
+      end() {
+        setTimeout(() => { isDraggingOrResizing = false; }, 100);
+      }
+    },
+    modifiers: [
+      interact.modifiers.restrictSize({ min: { width: 30, height: 15 } })
+    ]
+  });
+}
+
+document.getElementById("zoomIn").onclick = async () => {
+  if (currentPdf && pageScale < 3.0) {
+    pageScale = parseFloat((pageScale + 0.2).toFixed(2));
+    updateZoomText();
+    await renderAllPages();
+  }
+};
+document.getElementById("zoomOut").onclick = async () => {
+  if (currentPdf && pageScale > 0.4) {
+    pageScale = parseFloat((pageScale - 0.2).toFixed(2));
+    updateZoomText();
+    await renderAllPages();
+  }
+};
+function updateZoomText() {
+  zoomValueText.innerText = Math.round(pageScale * 100) + "%";
+}
+
+async function getBaseSignedPdf() {
+  const pdfDoc = await PDFDocument.load(originalPdfBytes.slice(0));
+  if (signaturesState.length === 0) return pdfDoc;
+  
+  const embeddedImages = {};
+  const pages = pdfDoc.getPages();
+
+  for (const sig of signaturesState) {
+    const page = pages[sig.pageNum - 1];
+    const crop = page.getCropBox() || page.getMediaBox() || { x: 0, y: 0, width: page.getWidth(), height: page.getHeight() };
+    const rot = ((page.getRotation().angle % 360) + 360) % 360;
+
+    let signatureImage = embeddedImages[sig.dataUrl];
+    if (!signatureImage) {
+      try {
+        if (sig.dataUrl.includes('image/png')) {
+          signatureImage = await pdfDoc.embedPng(sig.dataUrl);
+        } else {
+          signatureImage = await pdfDoc.embedJpg(sig.dataUrl);
+        }
+      } catch (e) {
+        try {
+          signatureImage = await pdfDoc.embedPng(sig.dataUrl);
+        } catch (e2) {
+          signatureImage = await pdfDoc.embedJpg(sig.dataUrl);
+        }
+      }
+      embeddedImages[sig.dataUrl] = signatureImage;
+    }
+
+    const imgOriginalW = signatureImage.width;
+    const imgOriginalH = signatureImage.height;
+
+    let visW = (rot === 90 || rot === 270) ? crop.height : crop.width;
+    let visH = (rot === 90 || rot === 270) ? crop.width : crop.height;
+
+    let sW = sig.relW * visW;
+    let sH = sig.relH * visH;
+    let scale = Math.min(sW / imgOriginalW, sH / imgOriginalH);
+    let drawW = imgOriginalW * scale;
+    let drawH = imgOriginalH * scale;
+
+    let sCenterX = (sig.relX * visW) + (sW / 2);
+    let sCenterY = (sig.relY * visH) + (sH / 2);
+
+    let pdfCenterX, pdfCenterY, finalX, finalY, drawAngle;
+
+    if (rot === 0) {
+      pdfCenterX = crop.x + sCenterX;
+      pdfCenterY = crop.y + visH - sCenterY;
+      finalX = pdfCenterX - (drawW / 2);
+      finalY = pdfCenterY - (drawH / 2);
+      drawAngle = 0;
+    } else if (rot === 90) {
+      pdfCenterX = crop.x + sCenterY;
+      pdfCenterY = crop.y + sCenterX;
+      finalX = pdfCenterX + (drawH / 2);
+      finalY = pdfCenterY - (drawW / 2);
+      drawAngle = 90;
+    } else if (rot === 180) {
+      pdfCenterX = crop.x + visW - sCenterX;
+      pdfCenterY = crop.y + sCenterY;
+      finalX = pdfCenterX + (drawW / 2);
+      finalY = pdfCenterY + (drawH / 2);
+      drawAngle = 180;
+    } else if (rot === 270) {
+      pdfCenterX = crop.x + visH - sCenterY;
+      pdfCenterY = crop.y + visW - sCenterX;
+      finalX = pdfCenterX - (drawH / 2);
+      finalY = pdfCenterY + (drawW / 2);
+      drawAngle = 270;
+    }
+
+    page.drawImage(signatureImage, {
+      x: finalX,
+      y: finalY,
+      width: drawW,
+      height: drawH,
+      rotate: degrees(drawAngle)
+    });
+  }
+  return pdfDoc;
+}
+
+// SIMPAN PDF
+document.getElementById("savePdfBtn").addEventListener("click", async () => {
+  if (!originalPdfBytes) return alert("Buka file PDF terlebih dahulu!");
+  let finalName = prompt("Simpan PDF sebagai:", originalFileName + "_Signed");
+  if (!finalName) return;
+  if (!finalName.toLowerCase().endsWith(".pdf")) finalName += ".pdf";
+
+  showLoading(true, "Menyimpan...");
+  try {
+    const pdfDoc = await getBaseSignedPdf();
+    const pdfBytes = await pdfDoc.save();
+    downloadData(pdfBytes, finalName);
+  } catch(err) { 
+    console.error("Save Error:", err);
+    alert("Gagal menyimpan dokumen: " + err.message); 
+  } finally { 
+    showLoading(false); 
+  }
+});
+
+/* =====================================================
+   FITUR SHARE KE MEDIA SOSIAL
+===================================================== */
+document.getElementById("sharePdfBtn").addEventListener("click", async () => {
+  if (!originalPdfBytes) return alert("Buka dan tanda tangani file PDF terlebih dahulu untuk dibagikan!");
+  
+  showLoading(true, "Menyiapkan file untuk dibagikan...");
+  try {
+    const pdfDoc = await getBaseSignedPdf();
+    const pdfBytes = await pdfDoc.save();
+    const fileName = originalFileName + "_Signed.pdf";
+    const blob = new Blob([pdfBytes], { type: "application/pdf" });
+    const file = new File([blob], fileName, { type: "application/pdf" });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({
+        title: 'Dokumen Tertanda Tangan',
+        text: 'Berikut dokumen PDF yang telah ditandatangani melalui PDF Signature Studio.',
+        files: [file],
+      });
+    } else {
+      downloadData(pdfBytes, fileName);
+      alert("Direct-share tidak didukung pada browser ini. File telah diunduh otomatis.");
+    }
+  } catch (error) {
+    if (error.name !== 'AbortError') {
+      console.error(error);
+      alert("Gagal membagikan file.");
+    }
+  } finally {
+    showLoading(false);
+  }
+});
+
+/* =====================================================
+   BOOKLET PRO UI & LOGIC
+===================================================== */
+const bModal = document.getElementById("bookletModal");
+const bRange = document.getElementById("b_pageRange");
+const bCustom = document.getElementById("b_customRange");
+const inputs = document.querySelectorAll("#bookletModal select, #bookletModal input");
+
+document.getElementById("openBookletBtn").onclick = () => {
+  if (!currentPdf) return alert("Buka PDF terlebih dahulu.");
+  bModal.classList.add("show");
+  updateBookletPreview();
+};
+document.getElementById("closeBookletBtn").onclick = () => bModal.classList.remove("show");
+document.getElementById("closeBookletBtn2").onclick = () => bModal.classList.remove("show");
+
+bRange.onchange = () => {
+  bCustom.disabled = (bRange.value !== "CUSTOM");
+  updateBookletPreview();
+};
+inputs.forEach(el => el.addEventListener("change", updateBookletPreview));
+bCustom.addEventListener("input", updateBookletPreview);
+
+function parsePageRange(rangeStr, total) {
+  let pages = [];
+  if (!rangeStr) return pages;
+  const parts = rangeStr.split(",");
+  for (let p of parts) {
+    let bounds = p.split("-").map(s => parseInt(s.trim()));
+    if (bounds.length === 1 && bounds[0] >= 1 && bounds[0] <= total) {
+      pages.push(bounds[0]);
+    } else if (bounds.length === 2) {
+      let start = Math.max(1, bounds[0]), end = Math.min(total, bounds[1]);
+      for (let i = start; i <= end; i++) pages.push(i);
+    }
+  }
+  return [...new Set(pages)].sort((a, b) => a - b);
+}
+
+function updateBookletPreview() {
+  if (!currentPdf) return;
+  const total = currentPdf.numPages;
+  
+  activePages = [];
+  if (bRange.value === "ALL") { 
+    for (let i = 1; i <= total; i++) activePages.push(i); 
+  } else if (bRange.value === "ODD") { 
+    for (let i = 1; i <= total; i += 2) activePages.push(i); 
+  } else if (bRange.value === "EVEN") { 
+    for (let i = 2; i <= total; i += 2) activePages.push(i); 
+  } else if (bRange.value === "CUSTOM") { 
+    activePages = parsePageRange(bCustom.value, total); 
+  }
+
+  if (activePages.length === 0) {
+    bookletSheets = [];
+    renderPreviewSheet();
+    updateSummaryInfo(0);
+    return;
+  }
+
+  if (document.getElementById("b_reverse").value === "YES") {
+    activePages.reverse();
+  }
+
+  let padCount = activePages.length % 4 === 0 ? 0 : 4 - (activePages.length % 4);
+  let arr = [...activePages];
+  for (let i = 0; i < padCount; i++) arr.push(null);
+  
+  bookletSheets = [];
+  let n = arr.length;
+  let numSheets = n / 4;
+  const binding = document.getElementById("b_binding").value;
+
+  for (let i = 0; i < numSheets; i++) {
+    let fL = arr[n - 1 - 2*i];
+    let fR = arr[2*i];
+    let bL = arr[2*i + 1];
+    let bR = arr[n - 2 - 2*i];
+
+    if (binding === "RIGHT") {
+      let tmp = fL; fL = fR; fR = tmp;
+      tmp = bL; bL = bR; bR = tmp;
+    }
+
+    bookletSheets.push({
+      index: i + 1,
+      front: { left: fL, right: fR },
+      back:  { left: bL, right: bR }
+    });
+  }
+
+  const subset = document.getElementById("b_subset").value;
+  if (subset === "FRONT") {
+    bookletSheets.forEach(s => s.back = { left: null, right: null });
+  } else if (subset === "BACK") {
+    bookletSheets.forEach(s => s.front = { left: null, right: null });
+  }
+
+  if (currentSheetIndex >= bookletSheets.length) {
+    currentSheetIndex = Math.max(0, bookletSheets.length - 1);
+  }
+  renderPreviewSheet();
+  updateSummaryInfo(padCount);
+}
+
+function renderPreviewSheet() {
+  if (bookletSheets.length === 0) {
+    document.getElementById("sheetIndicator").innerText = "0 / 0";
+    ["visFrontLeft", "visFrontRight", "visBackLeft", "visBackRight"].forEach(id => {
+      document.getElementById(id).innerHTML = '<span class="page-tag blank">-</span>';
+    });
+    return;
+  }
+  
+  document.getElementById("sheetIndicator").innerText = (currentSheetIndex + 1) + " / " + bookletSheets.length;
+  const sheet = bookletSheets[currentSheetIndex];
+
+  const renderHalf = (id, pageNum) => {
+    const el = document.getElementById(id);
+    if (pageNum) {
+      el.innerHTML = `<span class="page-tag">P${pageNum}</span>`;
+    } else {
+      el.innerHTML = `<span class="page-tag blank">BLANK</span>`;
+    }
+  };
+
+  renderHalf("visFrontLeft", sheet.front.left);
+  renderHalf("visFrontRight", sheet.front.right);
+  renderHalf("visBackLeft", sheet.back.left);
+  renderHalf("visBackRight", sheet.back.right);
+}
+
+document.getElementById("prevSheetBtn").onclick = () => {
+  if (currentSheetIndex > 0) { currentSheetIndex--; renderPreviewSheet(); }
+};
+document.getElementById("nextSheetBtn").onclick = () => {
+  if (currentSheetIndex < bookletSheets.length - 1) { currentSheetIndex++; renderPreviewSheet(); }
+};
+
+function updateSummaryInfo(blankAdded) {
+  const paper = document.getElementById("b_paperSize").value;
+  const bind = document.getElementById("b_binding").value;
+
+  const html = `
+    <strong>PRINT SUMMARY</strong><br>
+    Pages : ${activePages.length} | Blank : ${blankAdded}<br>
+    Sheets: ${bookletSheets.length} (${paper}) | Bind: ${bind}
+  `;
+  document.getElementById("printSummary").innerHTML = html;
+}
+
+/* =====================================================
+   BOOKLET GENERATION (PDF-LIB)
+===================================================== */
+document.getElementById("generateBookletBtn").onclick = async () => {
+  if (bookletSheets.length === 0) return alert("Tidak ada halaman yang dipilih.");
+  bModal.classList.remove("show");
+  showLoading(true, "Membangun Booklet...");
+  try {
+    const signedPdf = await getBaseSignedPdf();
+    const bookletPdf = await PDFDocument.create();
+
+    const pSize = getPaperSize(document.getElementById("b_paperSize").value);
+    const orient = document.getElementById("b_orientation").value;
+    
+    let paperW = pSize.width, paperH = pSize.height;
+    if (orient === "LANDSCAPE" || (orient === "AUTO" && paperW < paperH)) {
+      paperW = pSize.height; paperH = pSize.width;
+    } else if (orient === "PORTRAIT") {
+      if (paperW > paperH) { paperW = pSize.height; paperH = pSize.width; }
+    }
+
+    const marginPt = Number(document.getElementById("b_margin").value) * 2.83465;
+    const gutterPt = Number(document.getElementById("b_gutter").value) * 2.83465;
+    
+    const isFit = (document.getElementById("b_scale").value === "FIT");
+    const autoCenter = document.getElementById("b_autoCenter").checked;
+    const autoRotate = document.getElementById("b_autoRotate").checked;
+    const drawFold = document.getElementById("b_foldMark").checked;
+
+    for (const sheet of bookletSheets) {
+      if (sheet.front.left || sheet.front.right) {
+        await drawSheetSide(bookletPdf, signedPdf, sheet.front.left, sheet.front.right, 
+                            paperW, paperH, marginPt, gutterPt, isFit, autoCenter, autoRotate, drawFold);
+      }
+      if (sheet.back.left || sheet.back.right) {
+        await drawSheetSide(bookletPdf, signedPdf, sheet.back.left, sheet.back.right, 
+                            paperW, paperH, marginPt, gutterPt, isFit, autoCenter, autoRotate, drawFold);
+      }
+    }
+
+    const pdfBytes = await bookletPdf.save();
+    openPrintDialog(pdfBytes);
+  } catch(e) {
+    console.error(e);
+    alert("Gagal memproses booklet: " + e.message);
+  } finally { 
+    showLoading(false); 
+  }
+};
+
+async function drawSheetSide(doc, srcDoc, leftPageNum, rightPageNum, pW, pH, margin, gutter, isFit, autoCenter, autoRotate, drawFold) {
+  const page = doc.addPage([pW, pH]);
+  
+  if (drawFold) {
+    page.drawLine({
+      start: { x: pW/2, y: 0 }, end: { x: pW/2, y: pH },
+      thickness: 1, color: rgb(0.7, 0.7, 0.7), dashArray: [4, 4]
+    });
+  }
+
+  let boxLW = (pW/2) - margin - (gutter/2);
+  let boxLH = pH - (margin*2);
+  let boxLX = margin;
+  let boxLY = margin;
+
+  let boxRW = (pW/2) - margin - (gutter/2);
+  let boxRH = pH - (margin*2);
+  let boxRX = (pW/2) + (gutter/2);
+  let boxRY = margin;
+
+  if (leftPageNum) await embedAndDraw(doc, srcDoc, page, leftPageNum, boxLX, boxLY, boxLW, boxLH, isFit, autoCenter, autoRotate);
+  if (rightPageNum) await embedAndDraw(doc, srcDoc, page, rightPageNum, boxRX, boxRY, boxRW, boxRH, isFit, autoCenter, autoRotate);
+}
+
+async function embedAndDraw(doc, srcDoc, targetPage, srcPageNum, bX, bY, bW, bH, isFit, autoCenter, autoRotate) {
+  const srcPage = srcDoc.getPage(srcPageNum - 1);
+  const emb = await doc.embedPage(srcPage);
+  
+  let eW = emb.width;
+  let eH = emb.height;
+  let rotAngle = 0;
+
+  if (autoRotate) {
+    let srcIsLand = eW > eH;
+    let boxIsLand = bW > bH;
+    if (srcIsLand !== boxIsLand) {
+      rotAngle = 90;
+      let t = eW; eW = eH; eH = t;
+    }
+  }
+
+  let scale = 1;
+  if (isFit) scale = Math.min(bW / eW, bH / eH);
+
+  let drawW = eW * scale;
+  let drawH = eH * scale;
+  let drawX = bX;
+  let drawY = bY;
+
+  if (autoCenter) {
+    drawX += (bW - drawW) / 2;
+    drawY += (bH - drawH) / 2;
+  }
+
+  targetPage.drawPage(emb, {
+    x: drawX + (rotAngle === 90 ? drawW : 0), 
+    y: drawY,
+    width: rotAngle === 90 ? drawH : drawW,
+    height: rotAngle === 90 ? drawW : drawH,
+    rotate: degrees(rotAngle)
+  });
+}
+
+function getPaperSize(type) {
+  const mm2pt = mm => mm * 2.83465;
+  if (type === "A3") return { width: mm2pt(297), height: mm2pt(420) };
+  if (type === "A5") return { width: mm2pt(148), height: mm2pt(210) };
+  if (type === "LETTER") return { width: 612, height: 792 };
+  if (type === "LEGAL") return { width: 612, height: 1008 };
+  return { width: mm2pt(210), height: mm2pt(297) };
+}
+
+function downloadData(bytes, filename) {
+  const blob = new Blob([bytes], { type: "application/pdf" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function openPrintDialog(pdfBytes) {
+  downloadData(pdfBytes, originalFileName + "_Booklet.pdf");
+  const blob = new Blob([pdfBytes], { type: "application/pdf" });
+  const url = URL.createObjectURL(blob);
+  const printWindow = window.open(url, "_blank");
+  if (printWindow) {
+    setTimeout(() => {
+      try {
+        printWindow.focus();
+        printWindow.print();
+      } catch (e) {}
+    }, 1000);
+  }
+}
+
+function showLoading(show, text = "Memproses...") {
+  loadingText.textContent = text;
+  if (show) loading.classList.add("show"); else loading.classList.remove("show");
+}
+</script>
+</body>
+</html>
